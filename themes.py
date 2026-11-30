@@ -6,15 +6,20 @@ DARK = {
     "BORDER": "#2D2F36", "BORDER_STRONG": "#40434D", "HOVER": "#2A2C33",
     "TRACK": "#2A2C33", "GRID": "#26282E", "PRESS_BG": "#33363E", "DISABLED_BG": "#2A2C33",
     # text
-    "TEXT": "#E8E9EC", "TEXT2": "#A2A5AE", "MUTED": "#727683",
+    "TEXT": "#E8E9EC", "TEXT2": "#B0B3BA","MUTED": "#858991",
     # gold accent
-    "GOLD": "#FF9F1C", "GOLD_SOFT": "rgba(255,159,28,32)", "GOLD_SOFT2": "rgba(255,159,28,60)",
-    "GOLD_BORDER": "rgba(255,159,28,140)",
-    "GOLD_BTN": "#FF9F1C", "GOLD_BTN_HOVER": "#FFB347", "GOLD_BTN_PRESS": "#E88A0A",
-    "GOLD_BTN_TEXT": "#1A1B1F", "HEADER_TEXT": "#FF9F1C",
+    "GOLD": "#FF8A3D",
+    "GOLD_SOFT": "rgba(255,138,61,32)",
+    "GOLD_SOFT2": "rgba(255,138,61,60)",
+    "GOLD_BORDER": "rgba(255,138,61,140)",
+    "GOLD_BTN": "#FF8A3D",
+    "GOLD_BTN_HOVER": "#FFA66B",
+    "GOLD_BTN_PRESS": "#E66D26",
+    "GOLD_BTN_TEXT": "#1A1B1F",
+    "HEADER_TEXT": "#FF8A3D",
     # blue (primary actions)
-    "BLUE": "#3B82F6", "BLUE_HOVER": "#5C9BF8", "BLUE_PRESS": "#2563EB",
-    "BLUE_BORDER": "#2F5FB3", "BLUE_SOFT": "rgba(59,130,246,50)",
+    "BLUE": "#397EF2","BLUE_HOVER": "#5592F6",
+    "BLUE_PRESS": "#2867D5","BLUE_BORDER": "#3B82F6","BLUE_SOFT": "rgba(57,126,242,28)",
     # green / red
     "GREEN": "#16A34A", "GREEN_HOVER": "#1FB955", "GREEN_PRESS": "#12823B",
     "RED": "#B91C1C", "RED_HOVER": "#DC2626", "RED_PRESS": "#991B1B", "RED_TEXT": "#F87171",
@@ -51,8 +56,8 @@ LIGHT = {
     "DISABLED_BG": "#E5EBF3",
     # Typography
     "TEXT": "#26364B",
-    "TEXT2": "#65778F",
-    "MUTED": "#91A0B3",
+    "TEXT2": "#44464C",
+    "MUTED": "#696C73",
     # violet accent - darker burnt orange
     "GOLD": "#6D28D9",
     "GOLD_SOFT": "rgba(109,40,217,18)",
@@ -722,6 +727,32 @@ QToolTip{
     border:1px solid @BORDER;
     padding:4px 8px;
     font-size:13px;
+}
+QPushButton#yearBtn{
+    background:transparent;
+    border:1px solid @BORDER;
+    border-radius:6px;
+    padding:0px;
+    min-height:0px;
+    min-width:0px;
+    color:@TEXT2;
+    font-size:18px;
+    font-weight:400;
+}
+QPushButton#yearBtn:hover{
+    background-color:@HOVER;
+    border:1px solid @BORDER_STRONG;
+    color:@TEXT;
+}
+QPushButton#yearBtn:disabled{
+    background:transparent;
+    border:1px solid @BORDER;
+    color:@MUTED;
+}
+QLabel#yearLabel{
+    color:@TEXT;
+    font-size:16px;
+    font-weight:500;
 }
 """
 def _build(tokens):
