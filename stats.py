@@ -110,37 +110,38 @@ def compute_stats_page(rows,habits,today):
     done=min(done_by_day.get(today,0),total)
 
     # monthly completion (last 6 months)
-    months=[]
-    y,m=today.year,today.month
-    for _ in range(6):
-        months.append((y,m))
-        m-=1
-        if m==0:
-            m=12
-            y-=1
-    months.reverse()
-    month_labels,month_values=[],[]
-    for y,m in months:
-        first=dt.date(y,m,1)
-        last=min(dt.date(y,m,calendar.monthrange(y,m)[1]),today)
-        possible=0
-        achieved=0
-        day=first
-        while day<=last:
-            possible+=active_on(day)
-            achieved+=done_by_day.get(day,0)
-            day+=dt.timedelta(days=1)
-        month_labels.append(calendar.month_abbr[m])
-        month_values.append(round(achieved*100/possible) if possible else 0)
+    first_year=min([today.year]+[h[2].year for h in habits]+[d.year for d in done_by_day])
+    years=list(range(first_year,today.year+1))
+    monthly={}
+    for y in years:
+        vals=[]
+        for m in range(1,13):
+            first=dt.date(y,m,1)
+            if first>today:
+                vals.append(None)
+                continue
+            last=min(dt.date(y,m,calendar.monthrange(y,m)[1]),today)
+            possible=achieved=0
+            day=first
+            while day<=last:
+                possible+=active_on(day)
+                achieved+=done_by_day.get(day,0)
+                day+=dt.timedelta(days=1)
+            vals.append(min(100,round(achieved*100/possible)) if possible else None)
+        monthly[y]=vals
 
     # last 7 days
-    day_labels,day_values=[],[]
-    for i in range(6,-1,-1):
-        day=today-dt.timedelta(days=i)
-        active=active_on(day)
-        rate=done_by_day.get(day,0)*100/active if active else 0
-        day_labels.append(day.strftime("%d %b"))
-        day_values.append(round(min(rate,100)))
+    y,m=today.year,today.month
+    py,pm=(y,m-1) if m>1 else (y-1,12)
+    def cumulative(year,month,upto):
+        running,out=0,[]
+        for d in range(1,upto+1):
+            running+=done_by_day.get(dt.date(year,month,d),0)
+            out.append(running)
+        return out
+    worm={"cur_label":calendar.month_abbr[m],"cur":cumulative(y,m,today.day),
+          "prev_label":calendar.month_abbr[pm],
+          "prev":cumulative(py,pm,calendar.monthrange(py,pm)[1])}
 
     # best habit this month
     month_start=today.replace(day=1)
@@ -155,7 +156,5 @@ def compute_stats_page(rows,habits,today):
         if best is None or (rate,d)>(best[0],best[1]):
             best=(rate,d,name)
 
-    return {"today":today,"total":total,"done":done,
-            "month_labels":month_labels,"month_values":month_values,
-            "day_labels":day_labels,"day_values":day_values,
-            "best":(best[2],round(best[0]*100)) if best else None}
+    return {"today":today,"total":total,"done":done,"years":years,"monthly":monthly,
+            "worm":worm,"best":(best[2],round(best[0]*100)) if best else None}
