@@ -16,6 +16,7 @@ from workers import(DBConnectWorker,addHabitWorker,getHabitWorker,
 from themes import get_dark_stylesheet,get_light_stylesheet
 from backend import Database
 import os
+import calendar
 BASE_DIR=getattr(sys,"_MEIPASS",os.path.dirname(os.path.abspath(__file__)))
 os.chdir(BASE_DIR)
 class RoundedBar(QWidget):
@@ -47,6 +48,7 @@ class DailyTracker(QWidget):
         self.streak_dirty=True
         self.sp_dirty=True
         self.sp_result=None
+        self.sp_year=QDate.currentDate().year()
         self.completed_dates=[]
         self.last_day=QDate.currentDate()
         self.initUI()
@@ -171,7 +173,7 @@ class DailyTracker(QWidget):
     def styleCalendarHeader(self):
         weekDay_Format=QTextCharFormat()
         if self.is_dark_theme:
-            weekDay_Format.setForeground(QColor("#FF9F1C"))
+            weekDay_Format.setForeground(QColor("#FF8A3D"))
         else:
             weekDay_Format.setForeground(QColor("#6D28D9"))
         for day in[Qt.Monday,Qt.Tuesday,Qt.Wednesday,Qt.Thursday,Qt.Friday]:
@@ -183,7 +185,7 @@ class DailyTracker(QWidget):
         dim_format.setForeground(QColor("#4A4A4A"))
         normal_format=QTextCharFormat()
         if self.is_dark_theme:
-            normal_format.setForeground(QColor("#FF9F1C"))
+            normal_format.setForeground(QColor("#FF8A3D"))
         else:
             normal_format.setForeground(QColor("#6D28D9"))
         first_of_month=QDate(current_year,current_month,1)
@@ -1144,7 +1146,7 @@ class DailyTracker(QWidget):
         self.streak_figure.clear()
         ax=self.streak_figure.add_subplot(111)
         bg_color="#212227" if self.is_dark_theme else "#E4EBF4"
-        line_color="#FF9F1C" if self.is_dark_theme else "#6D28D9"
+        line_color="#FF8A3D" if self.is_dark_theme else "#6D28D9"
         text_color="#C5C5C5" if self.is_dark_theme else "#4B4B4B"
 
         self.streak_figure.patch.set_facecolor(bg_color)
@@ -1358,12 +1360,12 @@ class DailyTracker(QWidget):
         top=QHBoxLayout()
         top.setSpacing(16)
         donut_card,self.sp_donut_sub=self.buildChartCard("donut","tasks","Daily Completion (Today)","")
-        monthly_card,_=self.buildChartCard("monthly","bar","Monthly Completion (%)","Month-wise completion percentage")
+        monthly_card,_=self.buildChartCard("monthly","bar","Monthly Completion (%)","Completion rate for each month of the selected year",extra=self.buildYearSwitcher())
         top.addWidget(donut_card,2)
         top.addWidget(monthly_card,3)
         bottom=QHBoxLayout()
         bottom.setSpacing(16)
-        daily_card,_=self.buildChartCard("daily","bargraph","Daily Completion Rate (%)","Your daily completion rate over the last 7 days")
+        daily_card,_=self.buildChartCard("worm","bargraph","Completion Worm","Habits completed so far, day by day: this month vs last month")
         best_card=self.buildBestHabitCard()
         bottom.addWidget(daily_card,3)
         bottom.addWidget(best_card,2)
@@ -1371,7 +1373,7 @@ class DailyTracker(QWidget):
         outer.addLayout(bottom,1)
         page.setLayout(outer)
         return page
-    def buildChartCard(self,key,icon_name,title_text,sub_text):
+    def buildChartCard(self,key,icon_name,title_text,sub_text,extra=None):
         card=QFrame()
         card.setObjectName("statsCard")
         layout=QVBoxLayout()
@@ -1384,6 +1386,8 @@ class DailyTracker(QWidget):
         header.addWidget(icon)
         header.addWidget(title)
         header.addStretch()
+        if extra is not None:
+            header.addWidget(extra)
         sub=QLabel(sub_text)
         sub.setObjectName("settingRowDesc")
         holder=QVBoxLayout()
@@ -1453,10 +1457,13 @@ class DailyTracker(QWidget):
             self.sp_best_name.setText("—")
             self.sp_best_pct.setText("")
             self.sp_best_sub.setText("No data yet")
+        if self.sp_year not in result["monthly"]:
+            self.sp_year=result["years"][-1]
+        self.refreshYearUI()
         self.drawStatsCharts(result)
     def chartColors(self):
         if self.is_dark_theme:
-            return {"bg":"#212227","text":"#C5C5C5","strong":"#F5F5F5","accent":"#FF9F1C",
+            return {"bg":"#212227","text":"#C5C5C5","strong":"#F5F5F5","accent":"#FF8A3D",
                     "good":"#22A04B","bad":"#DC3545","grid":"#333333"}
         return {"bg":"#E4EBF4","text":"#4B4B4B","strong":"#1E1E1E","accent":"#6D28D9",
                 "good":"#34A853","bad":"#EA4335","grid":"#E0E0E0"}
@@ -1471,22 +1478,23 @@ class DailyTracker(QWidget):
             self.sp_figs[key]=fig
             self.sp_canvases[key]=canvas
         return self.sp_figs[key],self.sp_canvases[key]
-    def styleAxes(self,ax,c):
+    def styleAxes(self,ax,c,percent=True):
         ax.set_facecolor(c["bg"])
         ax.tick_params(colors=c["text"],labelsize=8)
         for side in ("top","right"):
             ax.spines[side].set_visible(False)
         for side in ("left","bottom"):
             ax.spines[side].set_color(c["grid"])
-        ax.set_ylim(0,110)
-        ax.set_yticks([0,25,50,75,100])
-        ax.set_yticklabels([f"{v}%" for v in (0,25,50,75,100)])
+        if percent:
+            ax.set_ylim(0,110)
+            ax.set_yticks([0,25,50,75,100])
+            ax.set_yticklabels([f"{v}%" for v in (0,25,50,75,100)])
         ax.yaxis.grid(True,linestyle="--",color=c["grid"])
         ax.set_axisbelow(True)
     def drawStatsCharts(self,r):
         self.drawDonut(r["done"],r["total"])
-        self.drawMonthly(r["month_labels"],r["month_values"])
-        self.drawDaily(r["day_labels"],r["day_values"])
+        self.drawMonthly(r["monthly"].get(self.sp_year,[None]*12))
+        self.drawWorm(r["worm"])
     def drawDonut(self,done,total):
         from matplotlib.patches import Patch
         fig,canvas=self.getSpFigure("donut")
@@ -1511,34 +1519,46 @@ class DailyTracker(QWidget):
                 labelcolor=c["text"],fontsize=9)
         fig.tight_layout()
         canvas.draw()
-    def drawMonthly(self,labels,values):
+    def drawMonthly(self,values):
         fig,canvas=self.getSpFigure("monthly")
         c=self.chartColors()
         fig.clear()
         fig.patch.set_facecolor(c["bg"])
         ax=fig.add_subplot(111)
         self.styleAxes(ax,c)
-        bars=ax.bar(labels,values,color=c["accent"],width=0.55)
-        for rect,v in zip(bars,values):
-            ax.text(rect.get_x()+rect.get_width()/2,v+2,f"{v}%",ha="center",
-                    va="bottom",fontsize=9,color=c["strong"])
+        xs=list(range(12))
+        for x,v in zip(xs,values):
+            if v is None:
+                continue
+            ax.bar(x,v,color=c["accent"],width=0.62)
+            ax.text(x,v+2,f"{v}%",ha="center",va="bottom",fontsize=8,color=c["strong"])
+        ax.set_xticks(xs)
+        ax.set_xticklabels([calendar.month_abbr[m] for m in range(1,13)])
         fig.tight_layout()
         canvas.draw()
-    def drawDaily(self,labels,values):
-        fig,canvas=self.getSpFigure("daily")
+    def drawWorm(self,w):
+        fig,canvas=self.getSpFigure("worm")
         c=self.chartColors()
         fig.clear()
         fig.patch.set_facecolor(c["bg"])
         ax=fig.add_subplot(111)
-        self.styleAxes(ax,c)
-        xs=list(range(len(values)))
-        ax.plot(xs,values,color=c["accent"],linewidth=2,marker="o",markersize=6)
-        ax.fill_between(xs,values,color=c["accent"],alpha=0.15)
-        ax.set_xticks(xs)
-        ax.set_xticklabels(labels)
-        for x,v in zip(xs,values):
-            ax.annotate(f"{v}%",(x,v),textcoords="offset points",xytext=(0,8),
-                        ha="center",fontsize=8,color=c["strong"])
+        self.styleAxes(ax,c,percent=False)
+        prev,cur=w["prev"],w["cur"]
+        ax.plot(range(1,len(prev)+1),prev,color=c["text"],linewidth=1.8,alpha=0.55,label=w["prev_label"])
+        ax.plot(range(1,len(cur)+1),cur,color=c["accent"],linewidth=2.6,label=w["cur_label"])
+        if prev:
+            ax.annotate(str(prev[-1]),(len(prev),prev[-1]),textcoords="offset points",
+                        xytext=(6,-3),fontsize=8,color=c["text"])
+        if cur:
+            ax.scatter([len(cur)],[cur[-1]],color=c["accent"],s=46,zorder=5)
+            ax.annotate(str(cur[-1]),(len(cur),cur[-1]),textcoords="offset points",
+                        xytext=(0,9),ha="center",fontsize=9,color=c["strong"])
+        longest=max(len(prev),len(cur),1)
+        ax.set_xticks([1]+list(range(5,longest+1,5)))
+        ax.set_xlim(1,longest+1.5)
+        ax.set_ylim(0,max(max(prev,default=0),max(cur,default=0),1)*1.18)
+        ax.set_xlabel("Day of month",fontsize=8,color=c["text"])
+        ax.legend(loc="upper left",frameon=False,fontsize=9,labelcolor=c["text"])
         fig.tight_layout()
         canvas.draw()
     def updateClock(self):
@@ -1556,6 +1576,43 @@ class DailyTracker(QWidget):
         except Exception:
             pass
         event.accept()
+    def buildYearSwitcher(self):
+        box=QWidget()
+        box.setObjectName("barSection")               # transparent, so it blends into the card
+        row=QHBoxLayout(box)
+        row.setContentsMargins(0,0,0,0)
+        row.setSpacing(6)
+        self.year_prev=QPushButton("‹")
+        self.year_next=QPushButton("›")
+        for b in (self.year_prev,self.year_next):
+            b.setObjectName("yearBtn")
+            b.setFixedSize(28,28)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setEnabled(False)
+        self.year_label=QLabel(str(self.sp_year))
+        self.year_label.setObjectName("yearLabel")
+        self.year_label.setAlignment(Qt.AlignCenter)
+        self.year_label.setMinimumWidth(48)
+        self.year_prev.clicked.connect(lambda: self.changeYear(-1))
+        self.year_next.clicked.connect(lambda: self.changeYear(1))
+        row.addWidget(self.year_prev)
+        row.addWidget(self.year_label)
+        row.addWidget(self.year_next)
+        return box
+    def changeYear(self,delta):
+        r=self.sp_result
+        if not r:
+            return
+        y=self.sp_year+delta
+        if r["years"][0]<=y<=r["years"][-1]:
+            self.sp_year=y
+            self.refreshYearUI()
+            self.drawMonthly(r["monthly"][y])
+    def refreshYearUI(self):
+        r=self.sp_result
+        self.year_label.setText(str(self.sp_year))
+        self.year_prev.setEnabled(self.sp_year>r["years"][0])
+        self.year_next.setEnabled(self.sp_year<r["years"][-1])
 if __name__ == "__main__":
     def log_exception(t,v,tb):
         import traceback,datetime
