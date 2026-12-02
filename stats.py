@@ -97,21 +97,18 @@ def compute_stats_page(rows,habits,today):
     created=sorted(h[2] for h in habits)
     def active_on(day):
         return bisect.bisect_right(created,day)
-
     done_by_day=defaultdict(int)
     habit_days=defaultdict(set)
     for habit_id,_name,day,completed in rows:
         if completed:
             done_by_day[day]+=1
             habit_days[habit_id].add(day)
-
     # donut: today
     total=active_on(today)
     done=min(done_by_day.get(today,0),total)
-
-    # monthly completion (last 6 months)
-    first_year=min([today.year]+[h[2].year for h in habits]+[d.year for d in done_by_day])
-    years=list(range(first_year,today.year+1))
+    first_day=min([today]+[h[2] for h in habits]+list(done_by_day))
+    # monthly completion (%) for every month of every year that has data
+    years=list(range(first_day.year,today.year+1))
     monthly={}
     for y in years:
         vals=[]
@@ -129,20 +126,21 @@ def compute_stats_page(rows,habits,today):
                 day+=dt.timedelta(days=1)
             vals.append(min(100,round(achieved*100/possible)) if possible else None)
         monthly[y]=vals
-
-    # last 7 days
-    y,m=today.year,today.month
-    py,pm=(y,m-1) if m>1 else (y-1,12)
-    def cumulative(year,month,upto):
-        running,out=0,[]
-        for d in range(1,upto+1):
-            running+=done_by_day.get(dt.date(year,month,d),0)
-            out.append(running)
-        return out
-    worm={"cur_label":calendar.month_abbr[m],"cur":cumulative(y,m,today.day),
-          "prev_label":calendar.month_abbr[pm],
-          "prev":cumulative(py,pm,calendar.monthrange(py,pm)[1])}
-
+    # daily completion rate (%) for every month, for the worm chart
+    daily={}
+    months=[]
+    y,m=first_day.year,first_day.month
+    while (y,m)<=(today.year,today.month):
+        vals=[]
+        for d in range(1,calendar.monthrange(y,m)[1]+1):
+            day=dt.date(y,m,d)
+            if day>today:
+                break
+            active=active_on(day)
+            vals.append(min(100,round(done_by_day.get(day,0)*100/active)) if active else None)
+        daily[(y,m)]=vals
+        months.append((y,m))
+        y,m=(y+1,1) if m==12 else (y,m+1)
     # best habit this month
     month_start=today.replace(day=1)
     best=None
@@ -155,6 +153,6 @@ def compute_stats_page(rows,habits,today):
         rate=d/days
         if best is None or (rate,d)>(best[0],best[1]):
             best=(rate,d,name)
-
     return {"today":today,"total":total,"done":done,"years":years,"monthly":monthly,
-            "worm":worm,"best":(best[2],round(best[0]*100)) if best else None}
+            "months":months,"daily":daily,
+            "best":(best[2],round(best[0]*100)) if best else None}
