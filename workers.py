@@ -200,7 +200,7 @@ class WarmupWorker(QThread):
         except Exception as e:
             print(f"Warmup failed: {e}")
 class StatsPageWorker(QThread):
-    fetched=pyqtSignal(bool,str,dict)
+    fetched=pyqtSignal(bool,str,object)
     def __init__(self,rows,habits,today):
         super().__init__()
         self.rows=rows
