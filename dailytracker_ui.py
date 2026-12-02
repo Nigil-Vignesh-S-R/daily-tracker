@@ -49,6 +49,7 @@ class DailyTracker(QWidget):
         self.sp_dirty=True
         self.sp_result=None
         self.sp_year=QDate.currentDate().year()
+        self.sp_month=(QDate.currentDate().year(),QDate.currentDate().month())
         self.completed_dates=[]
         self.last_day=QDate.currentDate()
         self.initUI()
@@ -175,7 +176,7 @@ class DailyTracker(QWidget):
         if self.is_dark_theme:
             weekDay_Format.setForeground(QColor("#FF8A3D"))
         else:
-            weekDay_Format.setForeground(QColor("#6D28D9"))
+            weekDay_Format.setForeground(QColor("#D94B24"))
         for day in[Qt.Monday,Qt.Tuesday,Qt.Wednesday,Qt.Thursday,Qt.Friday]:
             self.calendar.setWeekdayTextFormat(day,weekDay_Format)
     def dimAdjacentMonths(self):
@@ -187,7 +188,7 @@ class DailyTracker(QWidget):
         if self.is_dark_theme:
             normal_format.setForeground(QColor("#FF8A3D"))
         else:
-            normal_format.setForeground(QColor("#6D28D9"))
+            normal_format.setForeground(QColor("#D94B24"))
         first_of_month=QDate(current_year,current_month,1)
         grid_start=first_of_month.addDays(-(first_of_month.dayOfWeek()-1))
         for i in range(42):
@@ -1146,7 +1147,7 @@ class DailyTracker(QWidget):
         self.streak_figure.clear()
         ax=self.streak_figure.add_subplot(111)
         bg_color="#212227" if self.is_dark_theme else "#E4EBF4"
-        line_color="#FF8A3D" if self.is_dark_theme else "#6D28D9"
+        line_color="#FF8A3D" if self.is_dark_theme else "#D94B24"
         text_color="#C5C5C5" if self.is_dark_theme else "#4B4B4B"
 
         self.streak_figure.patch.set_facecolor(bg_color)
@@ -1344,6 +1345,8 @@ class DailyTracker(QWidget):
         self.sp_holders={}
         self.sp_figs={}
         self.sp_canvases={}
+        year_box,self.year_prev,self.year_label,self.year_next=self.buildSwitcher(self.changeYear,56)
+        month_box,self.month_prev,self.month_label,self.month_next=self.buildSwitcher(self.changeMonth,84)
         page=QWidget()
         outer=QVBoxLayout()
         outer.setContentsMargins(40,30,40,30)
@@ -1360,12 +1363,14 @@ class DailyTracker(QWidget):
         top=QHBoxLayout()
         top.setSpacing(16)
         donut_card,self.sp_donut_sub=self.buildChartCard("donut","tasks","Daily Completion (Today)","")
-        monthly_card,_=self.buildChartCard("monthly","bar","Monthly Completion (%)","Completion rate for each month of the selected year",extra=self.buildYearSwitcher())
+        monthly_card,_=self.buildChartCard("monthly","bar","Monthly Completion (%)",
+            "Completion rate for each month of the selected year",extra=year_box)
         top.addWidget(donut_card,2)
         top.addWidget(monthly_card,3)
         bottom=QHBoxLayout()
         bottom.setSpacing(16)
-        daily_card,_=self.buildChartCard("worm","bargraph","Completion Worm","Habits completed so far, day by day: this month vs last month")
+        daily_card,_=self.buildChartCard("worm","bargraph","Daily Completion Rate (%)",
+            "Your completion rate for every day of the selected month",extra=month_box)
         best_card=self.buildBestHabitCard()
         bottom.addWidget(daily_card,3)
         bottom.addWidget(best_card,2)
@@ -1459,13 +1464,15 @@ class DailyTracker(QWidget):
             self.sp_best_sub.setText("No data yet")
         if self.sp_year not in result["monthly"]:
             self.sp_year=result["years"][-1]
-        self.refreshYearUI()
+        if self.sp_month not in result["daily"]:
+            self.sp_month=result["months"][-1]
+        self.refreshNav()
         self.drawStatsCharts(result)
     def chartColors(self):
         if self.is_dark_theme:
             return {"bg":"#212227","text":"#C5C5C5","strong":"#F5F5F5","accent":"#FF8A3D",
                     "good":"#22A04B","bad":"#DC3545","grid":"#333333"}
-        return {"bg":"#E4EBF4","text":"#4B4B4B","strong":"#1E1E1E","accent":"#6D28D9",
+        return {"bg":"#E4EBF4","text":"#4B4B4B","strong":"#1E1E1E","accent":"#D94B24",
                 "good":"#34A853","bad":"#EA4335","grid":"#E0E0E0"}
     def getSpFigure(self,key):
         if key not in self.sp_canvases:
@@ -1494,7 +1501,7 @@ class DailyTracker(QWidget):
     def drawStatsCharts(self,r):
         self.drawDonut(r["done"],r["total"])
         self.drawMonthly(r["monthly"].get(self.sp_year,[None]*12))
-        self.drawWorm(r["worm"])
+        self.drawWorm(r["daily"].get(self.sp_month,[]),self.sp_month)
     def drawDonut(self,done,total):
         from matplotlib.patches import Patch
         fig,canvas=self.getSpFigure("donut")
@@ -1536,29 +1543,32 @@ class DailyTracker(QWidget):
         ax.set_xticklabels([calendar.month_abbr[m] for m in range(1,13)])
         fig.tight_layout()
         canvas.draw()
-    def drawWorm(self,w):
+    def drawWorm(self,rates,ym):
         fig,canvas=self.getSpFigure("worm")
         c=self.chartColors()
         fig.clear()
         fig.patch.set_facecolor(c["bg"])
         ax=fig.add_subplot(111)
-        self.styleAxes(ax,c,percent=False)
-        prev,cur=w["prev"],w["cur"]
-        ax.plot(range(1,len(prev)+1),prev,color=c["text"],linewidth=1.8,alpha=0.55,label=w["prev_label"])
-        ax.plot(range(1,len(cur)+1),cur,color=c["accent"],linewidth=2.6,label=w["cur_label"])
-        if prev:
-            ax.annotate(str(prev[-1]),(len(prev),prev[-1]),textcoords="offset points",
-                        xytext=(6,-3),fontsize=8,color=c["text"])
-        if cur:
-            ax.scatter([len(cur)],[cur[-1]],color=c["accent"],s=46,zorder=5)
-            ax.annotate(str(cur[-1]),(len(cur),cur[-1]),textcoords="offset points",
-                        xytext=(0,9),ha="center",fontsize=9,color=c["strong"])
-        longest=max(len(prev),len(cur),1)
-        ax.set_xticks([1]+list(range(5,longest+1,5)))
-        ax.set_xlim(1,longest+1.5)
-        ax.set_ylim(0,max(max(prev,default=0),max(cur,default=0),1)*1.18)
-        ax.set_xlabel("Day of month",fontsize=8,color=c["text"])
-        ax.legend(loc="upper left",frameon=False,fontsize=9,labelcolor=c["text"])
+        self.styleAxes(ax,c)
+        days=calendar.monthrange(*ym)[1]
+        pts=[(d,v) for d,v in enumerate(rates,start=1) if v is not None]
+        if pts:
+            xs=[p[0] for p in pts]
+            ys=[p[1] for p in pts]
+            ax.fill_between(xs,ys,color=c["accent"],alpha=0.14)
+            ax.plot(xs,ys,color=c["accent"],linewidth=2.4,solid_capstyle="round",solid_joinstyle="round")
+            ax.scatter(xs,ys,color=c["accent"],s=16,zorder=4)
+            avg=sum(ys)/len(ys)
+            ax.axhline(avg,color=c["text"],linewidth=1,linestyle="--",alpha=0.55)
+            ax.text(days+0.4,avg+3,f"avg {avg:.0f}%",ha="right",va="bottom",fontsize=8,
+                    color=c["text"],bbox=dict(facecolor=c["bg"],edgecolor="none",pad=1.5))
+            best_i=max(range(len(ys)),key=lambda i:ys[i])
+            for i in {best_i,len(ys)-1}:                       # label the best day and the latest day
+                ax.annotate(f"{ys[i]}%",(xs[i],ys[i]),textcoords="offset points",
+                            xytext=(0,9),ha="center",fontsize=8,color=c["strong"])
+            ax.scatter([xs[-1]],[ys[-1]],color=c["accent"],s=52,zorder=5)
+        ax.set_xlim(0.5,days+0.5)
+        ax.set_xticks([1]+list(range(5,days+1,5)))
         fig.tight_layout()
         canvas.draw()
     def updateClock(self):
@@ -1606,13 +1616,49 @@ class DailyTracker(QWidget):
         y=self.sp_year+delta
         if r["years"][0]<=y<=r["years"][-1]:
             self.sp_year=y
-            self.refreshYearUI()
+            self.refreshNav()
             self.drawMonthly(r["monthly"][y])
-    def refreshYearUI(self):
+    def changeMonth(self,delta):
+        r=self.sp_result
+        if not r:
+            return
+        i=r["months"].index(self.sp_month)+delta
+        if 0<=i<len(r["months"]):
+            self.sp_month=r["months"][i]
+            self.refreshNav()
+            self.drawWorm(r["daily"][self.sp_month],self.sp_month)
+    def refreshNav(self):
         r=self.sp_result
         self.year_label.setText(str(self.sp_year))
         self.year_prev.setEnabled(self.sp_year>r["years"][0])
         self.year_next.setEnabled(self.sp_year<r["years"][-1])
+        i=r["months"].index(self.sp_month)
+        self.month_label.setText(f"{calendar.month_abbr[self.sp_month[1]]} {self.sp_month[0]}")
+        self.month_prev.setEnabled(i>0)
+        self.month_next.setEnabled(i<len(r["months"])-1)
+    def buildSwitcher(self,on_step,width=56):
+        box=QWidget()
+        box.setObjectName("barSection")               # transparent, blends into the card
+        row=QHBoxLayout(box)
+        row.setContentsMargins(0,0,0,0)
+        row.setSpacing(6)
+        prev=QPushButton("‹")
+        nxt=QPushButton("›")
+        for b in (prev,nxt):
+            b.setObjectName("yearBtn")
+            b.setFixedSize(28,28)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setEnabled(False)
+        label=QLabel("")
+        label.setObjectName("yearLabel")
+        label.setAlignment(Qt.AlignCenter)
+        label.setMinimumWidth(width)
+        prev.clicked.connect(lambda: on_step(-1))
+        nxt.clicked.connect(lambda: on_step(1))
+        row.addWidget(prev)
+        row.addWidget(label)
+        row.addWidget(nxt)
+        return box,prev,label,nxt
 if __name__ == "__main__":
     def log_exception(t,v,tb):
         import traceback,datetime
