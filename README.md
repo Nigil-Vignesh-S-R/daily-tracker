@@ -74,7 +74,7 @@ Unlike web-based habit trackers, Daily Tracker stores all data locally using SQL
 
 ## Stats & Streak Analytics
 
-- Stats page: today's completion donut, monthly completion chart, 7-day completion rate, and best performing habit.
+- Stats page: today's completion donut, monthly completion chart(year wise display), daily completion rate(month wise chart), and best performing habit.
 - Streak page: longest streak, current streak, best day, best week, and per-habit streak bars.
 - Charts built with Matplotlib and follow the active theme.
 - Analytics are computed in background threads, so the interface stays responsive.
@@ -153,27 +153,19 @@ python dailytracker_ui.py
 ---
 # Screenshots
 ### Dark theme
-<img width="1199" height="751" alt="image" src="https://github.com/user-attachments/assets/25edc626-c248-494f-90fd-03bbe769b14b" />
-
-**double clicks waking**
-<img width="1201" height="746" alt="image" src="https://github.com/user-attachments/assets/798c08c5-5552-4342-af12-42b75fba8f1a" />
-
-<img width="1202" height="750" alt="image" src="https://github.com/user-attachments/assets/f46057d4-dcbb-4fda-8b54-e0c5744a2e56" />
-
-**clicks ok/press enter**
-<img width="1202" height="749" alt="image" src="https://github.com/user-attachments/assets/0c7ae6d7-de01-4106-a741-1504ade59fa7" />
+<img width="1201" height="749" alt="image" src="https://github.com/user-attachments/assets/5ccc8246-b1fa-4b01-9537-a4ac939319ed" />
 
 **cursor over dashboard**
-<img width="1200" height="749" alt="image" src="https://github.com/user-attachments/assets/88e3a4e2-77ce-474e-8913-afa23684c5dc" />
-<img width="1195" height="748" alt="image" src="https://github.com/user-attachments/assets/58e5d596-a804-47de-8398-d0a6744098cd" />
-<img width="1198" height="753" alt="image" src="https://github.com/user-attachments/assets/f073d6d5-a04f-4b85-9df5-065473c58e86" />
-<img width="1198" height="754" alt="image" src="https://github.com/user-attachments/assets/6a06de2a-def2-4b70-87f8-c79048e75090" />
+<img width="1199" height="746" alt="image" src="https://github.com/user-attachments/assets/06756167-2a95-448a-bafa-0d99bcfdaa60" />
+<img width="1200" height="748" alt="image" src="https://github.com/user-attachments/assets/1645ff0d-7901-4b57-836f-3bdb6956acbd" />
+<img width="1198" height="750" alt="image" src="https://github.com/user-attachments/assets/1e236da0-5cd1-4a36-874e-b4703bdb8280" />
+<img width="1198" height="750" alt="image" src="https://github.com/user-attachments/assets/384a79e2-c66a-40de-8beb-a62d80ba51d7" />
 
 ### Light Theme
-<img width="1198" height="750" alt="image" src="https://github.com/user-attachments/assets/1757af1f-1b82-48c0-8f09-b7ce1f5270b4" />
-<img width="1202" height="748" alt="image" src="https://github.com/user-attachments/assets/1723aba7-119d-475f-83fe-a3ffdbdc77af" />
-<img width="1200" height="750" alt="image" src="https://github.com/user-attachments/assets/719bb415-e29e-4fe4-89d1-e5c336887fd0" />
-<img width="1200" height="748" alt="image" src="https://github.com/user-attachments/assets/c555410a-076d-4e56-bd7c-4f4895822cb3" />
+<img width="1200" height="749" alt="image" src="https://github.com/user-attachments/assets/3ac8c77b-0f45-4c49-b87b-ecf7ab04354c" />
+<img width="1199" height="750" alt="image" src="https://github.com/user-attachments/assets/1b1ebb87-f87b-4b49-97a6-3d2b5c6674f5" />
+<img width="1198" height="750" alt="image" src="https://github.com/user-attachments/assets/29017a51-71cc-4d88-8338-3e9d783a5f93" />
+<img width="1199" height="746" alt="image" src="https://github.com/user-attachments/assets/fd08bc31-ad41-4c1d-933c-1efe70891e8c" />
 
 ---
 
