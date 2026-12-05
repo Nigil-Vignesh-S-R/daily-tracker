@@ -161,33 +161,30 @@ class getLogsWorker(QThread):
             self.fetched.emit(True,"",rows)
         except Exception as e:
             self.fetched.emit(False,str(e),[])
-class StreakStatsWorker(QThread):
-    fetched=pyqtSignal(bool,str,dict)
+class StreakPageWorker(QThread):
+    fetched=pyqtSignal(bool,str,object)
     def __init__(self,rows,habits):
         super().__init__()
         self.rows=rows
         self.habits=habits
     def run(self):
+        import traceback
         try:
-            if not self.rows:
-                self.fetched.emit(True,"",{"best_len":0,"best_start":None,"best_end":None,
-                "day":None,"done":0,"total":0,"week_start":None,"week_end":None,
-                "rate":0,"xs":[],"ys":[],"habit_result":[]})
-                return
+            import datetime as dt
             import stats
-            df=stats.buildDataFrame(self.rows)
-            best_len,best_start,best_end=stats.longestStreak(df)
-            day,done,total=stats.best_day(df,self.habits)
-            week_start,week_end,rate=stats.best_week(df,self.habits)
-            xs,ys=stats.streak_progress_over_time(df)
-            habit_result=stats.longest_streak_by_habit(df)
-            r={"best_len":best_len,"best_start":best_start,"best_end":best_end,
-            "day":day,"done":done,"total":total,
-            "week_start":week_start,"week_end":week_end,"rate":rate,
-            "xs":xs,"ys":ys,"habit_result":habit_result}
+            r={"best_len":0,"best_start":None,"best_end":None,
+               "week_start":None,"week_end":None,"rate":0,"errors":[]}
+            if self.rows:
+                try:
+                    df=stats.buildDataFrame(self.rows)
+                    r["best_len"],r["best_start"],r["best_end"]=stats.longestStreak(df)
+                    r["week_start"],r["week_end"],r["rate"]=stats.best_week(df,self.habits)
+                except Exception as e:
+                    r["errors"].append(f"longest streak / best week: {e}")
+            r.update(stats.compute_streak_page(self.rows,self.habits,dt.date.today()))
             self.fetched.emit(True,"",r)
-        except Exception as e:
-            self.fetched.emit(False,str(e),{})
+        except Exception:
+            self.fetched.emit(False,traceback.format_exc(),{})
 class WarmupWorker(QThread):
     def run(self):
         try:

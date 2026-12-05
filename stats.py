@@ -156,3 +156,72 @@ def compute_stats_page(rows,habits,today):
     return {"today":today,"total":total,"done":done,"years":years,"monthly":monthly,
             "months":months,"daily":daily,
             "best":(best[2],round(best[0]*100)) if best else None}
+RANGES=[("Last 4 Weeks",28),("Last 8 Weeks",56),("Last 12 Weeks",84),("This Year","year"),("All Time",None)]
+def compute_streak_page(rows,habits,today):
+    created=sorted(h[2] for h in habits)
+    def active_on(day):
+        return bisect.bisect_right(created,day)
+    done_by_day=defaultdict(int)
+    habit_days=defaultdict(set)
+    for habit_id,_name,day,completed in rows:
+        if completed:
+            done_by_day[day]+=1
+            habit_days[habit_id].add(day)
+    first_day=min([today]+[h[2] for h in habits]+list(done_by_day))
+    def cell(day):                      # (done, active) for one day, or None
+        active=active_on(day)
+        return (min(done_by_day.get(day,0),active),active) if active and day<=today else None
+    def pct(day):
+        c=cell(day)
+        return round(c[0]*100/c[1]) if c else None
+    # weekly consistency: this week vs last week, Monday to Sunday
+    monday=today-dt.timedelta(days=today.weekday())
+    week={"cur":[pct(monday+dt.timedelta(days=i)) for i in range(7)],
+          "prev":[pct(monday-dt.timedelta(days=7-i)) for i in range(7)],
+          "today_idx":today.weekday()}
+    # calendar heatmap: every month from the first habit to now
+    cal,months={},[]
+    y,m=first_day.year,first_day.month
+    while (y,m)<=(today.year,today.month):
+        cal[(y,m)]=[cell(dt.date(y,m,d)) for d in range(1,calendar.monthrange(y,m)[1]+1)]
+        months.append((y,m))
+        y,m=(y+1,1) if m==12 else (y,m+1)
+    # everything the range dropdown controls
+    ranges={}
+    for label,span in RANGES:
+        if span=="year":
+            start=dt.date(today.year,1,1)
+        elif span is None:
+            start=first_day
+        else:
+            start=today-dt.timedelta(days=span-1)
+        start=max(start,first_day)
+        perf=[]
+        for habit_id,name,created_at in habits:
+            s=max(created_at,start)
+            days=(today-s).days+1
+            if days<=0:
+                continue
+            d=sum(1 for x in habit_days.get(habit_id,()) if s<=x<=today)
+            perf.append((name,round(d*100/days)))
+        perf.sort(key=lambda p:(-p[1],p[0]))
+        done=possible=0
+        dow_done=[0]*7
+        dow_poss=[0]*7
+        day=start
+        while day<=today:
+            active=active_on(day)
+            if active:
+                n=min(done_by_day.get(day,0),active)
+                done+=n
+                possible+=active
+                dow_done[day.weekday()]+=n
+                dow_poss[day.weekday()]+=active
+            day+=dt.timedelta(days=1)
+        dow=[(dow_done[i]/dow_poss[i],i) for i in range(7) if dow_poss[i]]
+        ranges[label]={"perf":perf,
+                       "overall":round(done*100/possible) if possible else 0,
+                       "best_dow":calendar.day_name[max(dow)[1]] if len(dow)>1 else "-",
+                       "worst_dow":calendar.day_name[min(dow)[1]] if len(dow)>1 else "-"}
+    return {"week":week,"cal":cal,"months":months,"ranges":ranges,
+            "habits_tracked":len(habits),"range_labels":[l for l,_ in RANGES]}

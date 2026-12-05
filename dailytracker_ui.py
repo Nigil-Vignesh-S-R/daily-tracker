@@ -5,18 +5,20 @@ from PyQt5.QtWidgets import (QApplication,QWidget,QHBoxLayout,QFrame,QStackedWid
                              QVBoxLayout,QLabel,QListWidget,QPushButton,
                              QLineEdit,QCalendarWidget,QGridLayout,QToolButton,
                              QProgressBar,QTextEdit,QTableWidget,QHeaderView,QFileDialog,
-                             QTableWidgetItem,QCheckBox,QListWidgetItem,QInputDialog,QMessageBox)
-from PyQt5.QtGui import QIcon,QTextCharFormat,QColor,QPainter
-from PyQt5.QtCore import Qt,QSize,QDate,QEvent,QTimer,QTime,QPropertyAnimation,QRect,QEasingCurve,QRectF
+                             QTableWidgetItem,QCheckBox,QListWidgetItem,QInputDialog,QMessageBox,
+                             QComboBox,QToolTip,QScrollArea)
+from PyQt5.QtGui import QIcon,QTextCharFormat,QColor,QPainter,QPen
+from PyQt5.QtCore import Qt,QSize,QDate,QEvent,QTimer,QTime,QPropertyAnimation,QRect,QEasingCurve,QRectF,QPointF
 from workers import(DBConnectWorker,addHabitWorker,getHabitWorker,
                     deleteHabitWorker,saveNoteWorker,getNoteWorker,
                     markCompleteWorker,getCompletionsWorker,getCompleteDaysWorker,
-                    updateOrderWorker,updateHabitWorker,getLogsWorker,StreakStatsWorker,
-                    WarmupWorker,StatsPageWorker)
-from themes import get_dark_stylesheet,get_light_stylesheet
+                    updateOrderWorker,updateHabitWorker,getLogsWorker,
+                    StreakPageWorker,WarmupWorker,StatsPageWorker)
+from themes import get_dark_stylesheet,get_light_stylesheet,DARK,LIGHT
 from backend import Database
 import os
 import calendar
+import datetime as dt
 BASE_DIR=getattr(sys,"_MEIPASS",os.path.dirname(os.path.abspath(__file__)))
 os.chdir(BASE_DIR)
 class RoundedBar(QWidget):
@@ -35,6 +37,85 @@ class RoundedBar(QWidget):
         p.drawRoundedRect(QRectF(0, 0, w, h), h/2, h/2)
         p.setBrush(self.fill)
         p.drawRoundedRect(QRectF(0, 0, max(w*self.value/self.maximum, h), h), h/2, h/2)
+class HeatmapCalendar(QWidget):
+    """Month grid of rounded squares, coloured by each day's completion rate."""
+    DAYS=("Mon","Tue","Wed","Thu","Fri","Sat","Sun")
+    def __init__(self):
+        super().__init__()
+        self.setMouseTracking(True)
+        self.setMinimumHeight(230)
+        self.ym=None
+        self.cells=[]
+        self.pal=None
+        self.today=None
+        self._rects=[]
+    def setData(self,ym,cells,pal,today):
+        self.ym,self.cells,self.pal,self.today=ym,cells,pal,today
+        self.update()
+    def _color(self,cell):
+        if cell is None:                                  # no data: future day or before the first habit
+            c=QColor(self.pal["HOVER"])
+            c.setAlpha(110)
+            return c
+        pct=cell[0]*100/cell[1]
+        key="HEAT_HIGH" if pct>=80 else "HEAT_MID" if pct>=50 else "HEAT_LOW"
+        return QColor(self.pal[key])
+    def paintEvent(self,e):
+        if not self.ym or not self.pal:
+            return
+        p=QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        w,h=self.width(),self.height()
+        head,foot,gap=22,26,6
+        offset=dt.date(self.ym[0],self.ym[1],1).weekday()
+        rows=(offset+len(self.cells)+6)//7
+        cell=min((w-gap*6)/7,(h-head-foot-gap*(rows-1))/rows)
+        cell=max(cell,10)
+        x0=(w-(cell*7+gap*6))/2
+        font=p.font()
+        font.setPixelSize(12)
+        p.setFont(font)
+        p.setPen(QColor(self.pal["TEXT2"]))
+        for i,name in enumerate(self.DAYS):
+            p.drawText(QRectF(x0+i*(cell+gap),0,cell,head),Qt.AlignCenter,name)
+        self._rects=[]
+        for i,c in enumerate(self.cells):
+            idx=offset+i
+            r=QRectF(x0+(idx%7)*(cell+gap),head+(idx//7)*(cell+gap),cell,cell)
+            self._rects.append((r,i+1,c))
+            p.setPen(Qt.NoPen)
+            p.setBrush(self._color(c))
+            p.drawRoundedRect(r,cell*0.22,cell*0.22)
+            if self.today==dt.date(self.ym[0],self.ym[1],i+1):          # ring around today
+                p.setPen(QPen(QColor(self.pal["BLUE"]),2))
+                p.setBrush(Qt.NoBrush)
+                p.drawRoundedRect(r.adjusted(-1,-1,1,1),cell*0.26,cell*0.26)
+        items=(("Low",self._color((1,4))),("Good",self._color((3,4))),("Excellent",self._color((1,1))))
+        fm=p.fontMetrics()
+        widths=[16+fm.horizontalAdvance(t) for t,_ in items]
+        x=(w-(sum(widths)+18*(len(items)-1)))/2
+        y=h-foot/2
+        for (t,col),wd in zip(items,widths):
+            p.setPen(Qt.NoPen)
+            p.setBrush(col)
+            p.drawEllipse(QPointF(x+5,y),5,5)
+            p.setPen(QColor(self.pal["TEXT2"]))
+            p.drawText(QRectF(x+16,y-9,wd,18),Qt.AlignLeft|Qt.AlignVCenter,t)
+            x+=wd+18
+    def mouseMoveEvent(self,e):
+        pos=QPointF(e.pos())
+        for r,day,c in self._rects:
+            if r.contains(pos):
+                name=calendar.month_abbr[self.ym[1]]
+                if c is None:
+                    tip=f"{day} {name}: no data"
+                else:
+                    tip=f"{day} {name}: {round(c[0]*100/c[1])}%  ({c[0]}/{c[1]} habits)"
+                QToolTip.showText(e.globalPos(),tip,self)
+                return
+        QToolTip.hideText()
+    def leaveEvent(self,e):
+        QToolTip.hideText()
 class DailyTracker(QWidget):
     def __init__(self):
         super().__init__()
@@ -49,6 +130,8 @@ class DailyTracker(QWidget):
         self.sp_dirty=True
         self.sp_result=None
         self.sp_year=QDate.currentDate().year()
+        self.streak_result=None
+        self.cal_month=(QDate.currentDate().year(),QDate.currentDate().month())
         self.sp_month=(QDate.currentDate().year(),QDate.currentDate().month())
         self.completed_dates=[]
         self.last_day=QDate.currentDate()
@@ -713,11 +796,8 @@ class DailyTracker(QWidget):
         self.update_icon(self.data_icon,f"./icons/data{suffix}.svg",22)
         self.update_icon(self.about_icon,f"./icons/info{suffix}.svg",22)
         self.update_icon(self.longest_streak_card.icon_circle,f"./icons/trophy{suffix}.svg",22)
-        self.update_icon(self.current_streak_card.icon_circle,f"./icons/flame{suffix}.svg",22)
-        self.update_icon(self.best_day_card.icon_circle,f"./icons/medal{suffix}.svg",22)
-        self.update_icon(self.best_week_card.icon_circle,f"./icons/cal Icon{suffix}.svg",22)
-        self.update_icon(self.trend_icon,f"./icons/bargraph{suffix}.svg",28)
-        self.update_icon(self.habit_bars_icon,f"./icons/bar{suffix}.svg",28)
+        self.update_icon(self.best_week_card.icon_circle,f"./icons/medal{suffix}.svg",22)
+        self.update_icon(self.attention_card.icon_circle,f"./icons/info{suffix}.svg",22)
         for label,name in self.sp_icons:
             self.update_icon(label,f"./icons/{name}{suffix}.svg",26)
     def set_btn_icon(self,button:QPushButton,path:str,size=22):
@@ -982,8 +1062,7 @@ class DailyTracker(QWidget):
         self.db.save_setting("theme","dark" if self.is_dark_theme else "light")
         result=getattr(self,"streak_result",None)
         if result:
-            self.drawStreakChart(result['xs'],result['ys'])
-            self.populateHabitStreakBars(result["habit_result"])
+            self.redrawStreak()
         self.updateThemeOptionStyles()
         r=self.sp_result
         if r:
@@ -1106,84 +1185,198 @@ class DailyTracker(QWidget):
     def openGitHub(self):
         import webbrowser
         webbrowser.open("https://github.com/Nigil-Vignesh-S-R/daily-tracker")
-    def buildStreakChartSection(self):
-        card=QFrame()
-        card.setObjectName("statsCard")
-        layout=QVBoxLayout()
-        header=QHBoxLayout()
-        self.trend_icon=self.seticon("./icons/bargraph.svg",28)
-        title=QLabel("Streak Progress Over Time")
-        title.setObjectName("cardTitle")
-        header.addWidget(self.trend_icon)
-        header.addWidget(title)
-        header.addStretch()
-        subtitle=QLabel("Your current streak length over time")
-        subtitle.setObjectName("settingRowDesc")
-
-        self.streak_figure=None
-        self.streak_canvas=None
-        self.chart_holder=QVBoxLayout()
-
-        layout.addLayout(header)
-        layout.addWidget(subtitle)
-        layout.addLayout(self.chart_holder,1)
-        card.setLayout(layout)
-        return card
     def startWarmup(self):
         self.warmup_thread=WarmupWorker()
         self.warmup_thread.finished.connect(self.warmup_thread.deleteLater)
         self.warmup_thread.start()
-    def ensureStreakCanvas(self):
-        if self.streak_canvas is not None:
+    def buildStreakPage(self):
+        page=QWidget()
+        outer=QVBoxLayout()
+        outer.setContentsMargins(40,24,40,16)
+        outer.setSpacing(12)
+        head=QHBoxLayout()
+        titles=QVBoxLayout()
+        titles.setSpacing(2)
+        title=QLabel("Streak")
+        title.setObjectName("settingsTitle")
+        subtitle=QLabel("Track your consistency, discover insights, and keep going.")
+        subtitle.setObjectName("settingsSubtitle")
+        self.streak_error=QLabel("")
+        self.streak_error.setObjectName("errorLabel")
+        self.streak_error.setVisible(False)
+        titles.addWidget(title)
+        titles.addWidget(subtitle)
+        titles.addWidget(self.streak_error)
+        self.range_box=QComboBox()
+        self.range_box.setCursor(Qt.PointingHandCursor)
+        self.range_box.setFixedWidth(170)
+        self.range_box.addItems(["Last 4 Weeks","Last 8 Weeks","Last 12 Weeks","This Year","All Time"])
+        self.range_box.setCurrentText("Last 8 Weeks")
+        self.range_box.currentTextChanged.connect(self.onRangeChanged)
+        head.addLayout(titles)
+        head.addStretch()
+        head.addWidget(self.range_box,0,Qt.AlignTop)
+        outer.addLayout(head)
+        cards=QHBoxLayout()
+        cards.setSpacing(16)
+        self.longest_streak_card=self.buildStatCard("trophy.svg","Longest Streak (All Habits)","— Days","")
+        self.best_week_card=self.buildStatCard("medal.svg","Best Week","—","")
+        self.attention_card=self.buildStatCard("info.svg","Needs Attention","—","")
+        for card in (self.longest_streak_card,self.best_week_card,self.attention_card):
+            cards.addWidget(card)
+        outer.addLayout(cards)
+        cal_box,self.cal_prev,self.cal_label,self.cal_next=self.buildSwitcher(self.changeCalMonth,84)
+        weekly_card,_=self.buildChartCard("weekly","bargraph","Weekly Consistency",
+            "Completion rate for each weekday: this week vs last week")
+        cal_card,_=self.buildChartCard("heat","cal Icon","Consistency Calendar",
+            "Daily completion at a glance",extra=cal_box)
+        self.heatmap=HeatmapCalendar()
+        self.sp_holders["heat"].addWidget(self.heatmap)
+        mid=QHBoxLayout()
+        mid.setSpacing(16)
+        mid.addWidget(weekly_card,3)
+        mid.addWidget(cal_card,2)
+        outer.addLayout(mid,3)
+        perf_card,self.perf_sub=self.buildChartCard("perf","bar","Habit Performance",
+            "Completion rate over the selected range")
+        outer.addWidget(perf_card,2)
+        page.setLayout(outer)
+        return page
+    def onRangeChanged(self,_text):
+        self.applyRange()
+    def applyRange(self):
+        r=self.streak_result
+        if not r:
             return
-        from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
-        from matplotlib.figure import Figure
-        self.streak_figure=Figure(figsize=(5,3))
-        self.streak_canvas=FigureCanvas(self.streak_figure)
-        self.streak_canvas.setStyleSheet("background:transparent;")
-        self.chart_holder.addWidget(self.streak_canvas)
-    def drawStreakChart(self,xs,ys):
-        self.ensureStreakCanvas()
-        self.streak_figure.clear()
-        ax=self.streak_figure.add_subplot(111)
-        bg_color="#212227" if self.is_dark_theme else "#E4EBF4"
-        line_color="#FF8A3D" if self.is_dark_theme else "#D94B24"
-        text_color="#C5C5C5" if self.is_dark_theme else "#4B4B4B"
-
-        self.streak_figure.patch.set_facecolor(bg_color)
-        ax.set_facecolor(bg_color)
-        ax.plot(xs,ys,color=line_color,linewidth=2)
-        ax.fill_between(xs,ys,color=line_color,alpha=0.15)
-        ax.tick_params(colors=text_color,labelsize=8)
-        for spine in ax.spines.values():
-            spine.set_color(text_color)
-        ax.spines["top"].set_visible(False)
-        ax.spines["right"].set_visible(False)
-        self.streak_figure.autofmt_xdate()
-        self.streak_figure.tight_layout()
-        self.streak_canvas.draw()
-    def buildHabitStreakBarsSection(self):
-        card=QFrame()
-        card.setObjectName("statsCard")
-        layout=QVBoxLayout()
-        header=QHBoxLayout()
-        self.habit_bars_icon=self.seticon("./icons/bar.svg",28)
-        title=QLabel("Longest Streak by Habit")
-        title.setObjectName("cardTitle")
-        header.addWidget(self.habit_bars_icon)
-        header.addWidget(title)
-        header.addStretch()
-        subtitle=QLabel("Your best streak for each habit")
-        subtitle.setObjectName("settingRowDesc")
-        self.habit_bars_layout=QVBoxLayout()
-        self.habit_bars_layout.setSpacing(12)
-        layout.addLayout(header)
-        layout.addWidget(subtitle)
-        layout.addLayout(self.habit_bars_layout)
-        layout.addStretch()
-        layout.setSpacing(20)
-        card.setLayout(layout)
-        return card
+        rg=r["ranges"][self.range_box.currentText()]
+        perf=rg["perf"]
+        if not perf:
+            self.attention_card.value_label.setText("—")
+            self.attention_card.sub_label.setText("No habits yet")
+        elif perf[-1][1]>=80:
+            self.attention_card.value_label.setText("All on track")
+            self.attention_card.sub_label.setText("Every habit is at 80% or more")
+        else:
+            name,pct=perf[-1]
+            self.attention_card.value_label.setText(name if len(name)<=14 else name[:13]+"…")
+            self.attention_card.sub_label.setText(f"{pct}% completion")
+        self.perf_sub.setText(f"Overall {rg['overall']}% over the selected range  •  "
+                            f"strongest day {rg['best_dow']}  •  weakest day {rg['worst_dow']}")
+        self.populatePerf(perf)
+    def populatePerf(self,perf):
+        holder=self.sp_holders["perf"]
+        self.clearLayout(holder)
+        p=self.pal()
+        grid=QGridLayout()
+        grid.setHorizontalSpacing(28)
+        grid.setVerticalSpacing(8)
+        shown=perf[:10]
+        per_col=(len(shown)+1)//2
+        for i,(name,pct) in enumerate(shown):
+            col=(i//per_col)*3
+            row=i%per_col
+            level=p["HEAT_HIGH"] if pct>=80 else p["HEAT_MID"] if pct>=50 else p["HEAT_LOW"]
+            label=QLabel(name)
+            label.setObjectName("settingRowTitle")
+            label.setFixedWidth(150)
+            bar=RoundedBar(pct,100,fill=level,track=p["TRACK"])
+            value=QLabel(f"{pct}%")
+            value.setObjectName("settingRowDesc")
+            value.setFixedWidth(44)
+            value.setAlignment(Qt.AlignVCenter|Qt.AlignRight)
+            grid.addWidget(label,row,col)
+            grid.addWidget(bar,row,col+1)
+            grid.addWidget(value,row,col+2)
+        grid.setColumnStretch(1,1)
+        grid.setColumnStretch(4,1)
+        holder.addLayout(grid)
+        holder.addStretch()
+    def changeCalMonth(self,delta):
+        r=self.streak_result
+        if not r:
+            return
+        i=r["months"].index(self.cal_month)+delta
+        if 0<=i<len(r["months"]):
+            self.cal_month=r["months"][i]
+            self.refreshStreakNav()
+            self.drawHeatmap()
+    def refreshStreakNav(self):
+        r=self.streak_result
+        i=r["months"].index(self.cal_month)
+        self.cal_label.setText(f"{calendar.month_abbr[self.cal_month[1]]} {self.cal_month[0]}")
+        self.cal_prev.setEnabled(i>0)
+        self.cal_next.setEnabled(i<len(r["months"])-1)
+    def drawHeatmap(self):
+        r=self.streak_result
+        if r:
+            self.heatmap.setData(self.cal_month,r["cal"][self.cal_month],self.pal(),
+                                QDate.currentDate().toPyDate())
+    def redrawStreak(self):
+        r=self.streak_result
+        if r:
+            self.drawWeekly(r["week"])
+            self.drawHeatmap()
+            self.applyRange()
+    def streakStatsReady(self,success,error,result):
+        if not success:
+            self.showStreakError(error)
+            self.streak_dirty=True
+            return
+        self.streak_error.setVisible(False)
+        self.streak_result=result
+        for msg in result.get("errors",[]):
+            print("streak page:",msg)
+        self.longest_streak_card.value_label.setText(f"{result['best_len']} Days")
+        if result["best_start"] and result["best_end"]:
+            self.longest_streak_card.sub_label.setText(
+                f"{result['best_start'].strftime('%d %b %Y')} – {result['best_end'].strftime('%d %b %Y')}")
+        if result["week_start"] and result["week_end"]:
+            span=f"{result['week_start'].strftime('%d %b')} – {result['week_end'].strftime('%d %b %Y')}"
+            self.best_week_card.value_label.setText(f"{result['rate']}%")
+            self.best_week_card.sub_label.setText(f"Completion Rate\n{span}")
+        if self.cal_month not in result["cal"]:
+            self.cal_month=result["months"][-1]
+        self.refreshStreakNav()
+        self.redrawStreak()
+    def pal(self):
+        return DARK if self.is_dark_theme else LIGHT
+    def drawWeekly(self,w):
+        from matplotlib.patches import Patch
+        fig,canvas=self.getSpFigure("weekly")
+        p=self.pal()
+        c=self.chartColors()
+        fig.clear()
+        fig.patch.set_facecolor(c["bg"])
+        ax=fig.add_subplot(111)
+        self.styleAxes(ax,c)
+        ax.set_ylim(0,120)
+        ax.set_yticks(range(0,101,20))
+        ax.set_yticklabels([f"{v}%" for v in range(0,101,20)])
+        bw=0.34
+        for i in range(7):
+            if w["prev"][i] is not None:
+                ax.bar(i-bw/2-0.02,w["prev"][i],bw,color=p["BLUE"])
+            v=w["cur"][i]
+            if v is None:
+                continue
+            ax.bar(i+bw/2+0.02,v,bw,color=c["accent"])
+            mark=None
+            if v>=80:
+                mark=("\u2713",p["GREEN"])
+            elif v<50 and i<w["today_idx"]:        # only flag days that are already over
+                mark=("!",p["RED"])
+            if mark:
+                ax.text(i+bw/2+0.02,v+9,mark[0],ha="center",va="center",fontsize=8,
+                        fontweight="bold",color="white",
+                        bbox=dict(boxstyle="circle,pad=0.3",facecolor=mark[1],edgecolor="none"))
+        ax.set_xticks(range(7))
+        ax.set_xticklabels(["Mon","Tue","Wed","Thu","Fri","Sat","Sun"])
+        ax.legend(handles=[Patch(color=p["BLUE"],label="Previous Week"),
+                        Patch(color=c["accent"],label="Current Week")],
+                loc="lower right",bbox_to_anchor=(1.0,1.0),ncol=2,frameon=False,
+                fontsize=9,labelcolor=c["text"])
+        fig.tight_layout()
+        canvas.draw()
     def clearLayout(self,layout):
         while layout.count():
             item=layout.takeAt(0)
@@ -1193,58 +1386,6 @@ class DailyTracker(QWidget):
                 widget.deleteLater()
             elif item.layout() is not None:
                 self.clearLayout(item.layout())
-    def populateHabitStreakBars(self,results):
-        self.clearLayout(self.habit_bars_layout)
-        max_len=max((r[1] for r in results),default=1) or 1
-        for habit_name,best_len,best_start,best_end,total in results:
-            row=QHBoxLayout()
-            name_label=QLabel(habit_name)
-            name_label.setObjectName("settingRowDesc")
-            name_label.setFixedWidth(140)
-            bar=RoundedBar(best_len,max_len,track="#363636" if self.is_dark_theme else "#E2E8F0")
-            unit = "day" if best_len == 1 else "days"
-            value_label = QLabel(f"{best_len} {unit}")
-            value_label.setObjectName("settingRowDesc")
-            value_label.setFixedWidth(55)
-            value_label.setAlignment(Qt.AlignVCenter | Qt.AlignRight)
-            row.addWidget(name_label)
-            row.addWidget(bar, 1)
-            row.addWidget(value_label)
-            self.habit_bars_layout.addLayout(row)
-    def buildStreakPage(self):
-        page=QWidget()
-        outer=QVBoxLayout()
-        outer.setContentsMargins(40,30,40,30)
-        outer.setSpacing(20)
-        header_layout=QVBoxLayout()
-        header_layout.setSpacing(2)
-        title=QLabel("Streak")
-        title.setObjectName("settingsTitle")
-        subtitle=QLabel("Track your consistency and break your own records.")
-        subtitle.setObjectName("settingsSubtitle")
-        header_layout.addWidget(title)
-        header_layout.addWidget(subtitle)
-        outer.addLayout(header_layout)
-        cards_row=QHBoxLayout()
-        cards_row.setSpacing(16)
-        self.longest_streak_card=self.buildStatCard("trophy.svg","Longest Streak (All Habits)","— Days","")
-        self.current_streak_card=self.buildStatCard("flame.svg","Current Streak","— Days","")
-        self.best_day_card=self.buildStatCard("medal.svg","Best Day","—","")
-        self.best_week_card=self.buildStatCard("cal Icon.svg","Best Week","—","")
-        cards_row.addWidget(self.longest_streak_card)
-        cards_row.addWidget(self.current_streak_card)
-        cards_row.addWidget(self.best_day_card)
-        cards_row.addWidget(self.best_week_card)
-        outer.addLayout(cards_row)
-        charts_row=QHBoxLayout()
-        charts_row.setSpacing(16)
-        chart_card=self.buildStreakChartSection()
-        bars_card=self.buildHabitStreakBarsSection()
-        charts_row.addWidget(chart_card,2)
-        charts_row.addWidget(bars_card,1)
-        outer.addLayout(charts_row)
-        page.setLayout(outer)
-        return page
     def buildStatCard(self,icon_file,title_text,value_text,sub_text):
         card=QFrame()
         card.setObjectName("statCardBig")
@@ -1287,35 +1428,10 @@ class DailyTracker(QWidget):
             self.streak_dirty=True
             return
         self.streak_rows=rows
-        self.stats_thread=StreakStatsWorker(rows,self.habits)
-        self.stats_thread.fetched.connect(self.streakStatsReady)
-        self.stats_thread.finished.connect(self.stats_thread.deleteLater)
-        self.stats_thread.start()
-    def streakStatsReady(self,success,error,result):
-        if not success:
-            print(f"Error computing streak stats :{error}")
-            self.streak_dirty=True
-            return
-        self.streak_result=result
-        self.longest_streak_card.value_label.setText(f"{result['best_len']} Days")
-        if result['best_start'] and result['best_end']:
-            self.longest_streak_card.sub_label.setText(
-                f"{result['best_start'].strftime('%d %b %Y')} – {result['best_end'].strftime('%d %b %Y')}"
-                )
-        current=self.calculateStreak(self.completed_dates)
-        self.current_streak_card.value_label.setText(f"{current} Days")
-        self.current_streak_card.sub_label.setText("Keep it going! You've got this! ")
-        if result['day']:
-            self.best_day_card.value_label.setText(f"{result['done']} / {result['total']}")
-            pct=round(result["done"]*100/result["total"]) if result["total"] else 0
-            self.best_day_card.sub_label.setText(f"{pct}% Completed  •  {result['day'].strftime('%d %b %Y')}")
-        if result['week_start'] and result['week_end']:
-            self.best_week_card.value_label.setText(f"{result['rate']}%")
-            self.best_week_card.sub_label.setText(
-                f"Completion Rate\n{result['week_start'].strftime('%d %b')} – {result['week_end'].strftime('%d %b %Y')}"
-            )
-        self.drawStreakChart(result["xs"],result["ys"])
-        self.populateHabitStreakBars(result["habit_result"])
+        #self.stats_thread=StreakStatsWorker(rows,self.habits)
+        #self.stats_thread.fetched.connect(self.streakStatsReady)
+        #self.stats_thread.finished.connect(self.stats_thread.deleteLater)
+        #self.stats_thread.start()
     def exportCSV(self):
         path,_=QFileDialog.getSaveFileName(self,"Export CSV","daily_tracker_export.csv","CSV Files (*.csv)")
         if not path:
@@ -1659,6 +1775,21 @@ class DailyTracker(QWidget):
         row.addWidget(label)
         row.addWidget(nxt)
         return box,prev,label,nxt
+    def showStreakError(self,text):
+        print(text)
+        lines=text.strip().splitlines()
+        self.streak_error.setText("Couldn't load streak data: "+(lines[-1] if lines else "unknown error"))
+        self.streak_error.setVisible(True)
+    def streakLogsFetched(self,success,error,rows):
+        if not success:
+            self.showStreakError(error)
+            self.streak_dirty=True
+            return
+        self.streak_rows=rows
+        self.stats_thread=StreakPageWorker(rows,self.habits)
+        self.stats_thread.fetched.connect(self.streakStatsReady)
+        self.stats_thread.finished.connect(self.stats_thread.deleteLater)
+        self.stats_thread.start()
 if __name__ == "__main__":
     def log_exception(t,v,tb):
         import traceback,datetime
