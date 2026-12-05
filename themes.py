@@ -36,6 +36,7 @@ DARK = {
     "UNCHK_PRESS_BG": "rgba(239,68,68,100)",
     "CHK_BG": "rgba(22,163,74,90)", "CHK_BORDER": "rgba(22,163,74,220)",
     "CHK_HOVER_BG": "rgba(34,197,94,110)", "CHK_HOVER_BORDER": "rgba(34,197,94,225)",
+    "HEAT_LOW":  "#A94F25","HEAT_MID":  "#D96B32","HEAT_HIGH": "#FF8A3D",
 }
 LIGHT = {
     # Cool blue-grey surfaces
@@ -107,6 +108,7 @@ LIGHT = {
     "CHK_BORDER": "rgba(24,134,83,185)",
     "CHK_HOVER_BG": "rgba(24,134,83,55)",
     "CHK_HOVER_BORDER": "rgba(24,134,83,220)",
+    "HEAT_LOW":  "#F5B9A8","HEAT_MID":  "#E98264","HEAT_HIGH": "#D94B24",
 }
 _TEMPLATE = """
 QWidget{
@@ -753,6 +755,64 @@ QLabel#yearLabel{
     color:@TEXT;
     font-size:16px;
     font-weight:500;
+}
+QComboBox{
+    background-color:@INPUT;
+    color:@TEXT;
+    border:1px solid @BORDER;
+    border-radius:8px;
+    padding:6px 12px;
+    min-height:24px;
+    font-size:14px;
+    font-weight:500;
+}
+QComboBox:hover{
+    border:1px solid @BORDER_STRONG;
+}
+QComboBox::drop-down{
+    border:none;
+    width:28px;
+}
+QComboBox::down-arrow{
+    image:url("@CHEVRON_IMG");
+    width:12px;
+    height:12px;
+}
+QComboBox QAbstractItemView{
+    background-color:@CARD;
+    color:@TEXT;
+    border:1px solid @BORDER;
+    selection-background-color:@BLUE;
+    selection-color:#FFFFFF;
+    outline:none;
+    padding:4px;
+}
+QPushButton#linkBtn{
+    background:transparent;
+    border:none;
+    color:@BLUE;
+    font-size:14px;
+    font-weight:500;
+    padding:0px;
+    min-height:0px;
+}
+QPushButton#linkBtn:hover{
+    color:@BLUE_HOVER;
+}
+QLabel#bigPercent{
+    color:@TEXT;
+    font-size:44px;
+    font-weight:500;
+}
+QFrame#summaryStrip{
+    background-color:@CARD;
+    border:1px solid @BORDER;
+    border-radius:8px;
+}
+QLabel#summaryText{
+    color:@TEXT2;
+    font-size:14px;
+    font-weight:400;
 }
 """
 def _build(tokens):
