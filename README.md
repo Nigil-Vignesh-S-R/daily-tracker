@@ -75,7 +75,7 @@ Unlike web-based habit trackers, Daily Tracker stores all data locally using SQL
 ## Stats & Streak Analytics
 
 - Stats page: today's completion donut, monthly completion chart(year wise display), daily completion rate(month wise chart), and best performing habit.
-- Streak page: longest streak, current streak, best day, best week, and per-habit streak bars.
+- Streak page: longest streak, best week, habit which needs attention, weekly consistency, consistency calendar and habit performance over time.
 - Charts built with Matplotlib and follow the active theme.
 - Analytics are computed in background threads, so the interface stays responsive.
 - Pages reload only when your data changes.
@@ -158,13 +158,14 @@ python dailytracker_ui.py
 **cursor over dashboard**
 <img width="1199" height="746" alt="image" src="https://github.com/user-attachments/assets/06756167-2a95-448a-bafa-0d99bcfdaa60" />
 <img width="1200" height="748" alt="image" src="https://github.com/user-attachments/assets/1645ff0d-7901-4b57-836f-3bdb6956acbd" />
-<img width="1198" height="750" alt="image" src="https://github.com/user-attachments/assets/1e236da0-5cd1-4a36-874e-b4703bdb8280" />
+<img width="1199" height="766" alt="image" src="https://github.com/user-attachments/assets/dcbcf0e7-1062-4aad-80c4-3793dc1115e8" />
+<img width="1198" height="761" alt="image" src="https://github.com/user-attachments/assets/d986c288-1a5d-45f7-af96-75ed2458b781" />
 <img width="1198" height="750" alt="image" src="https://github.com/user-attachments/assets/384a79e2-c66a-40de-8beb-a62d80ba51d7" />
 
 ### Light Theme
 <img width="1200" height="749" alt="image" src="https://github.com/user-attachments/assets/3ac8c77b-0f45-4c49-b87b-ecf7ab04354c" />
 <img width="1199" height="750" alt="image" src="https://github.com/user-attachments/assets/1b1ebb87-f87b-4b49-97a6-3d2b5c6674f5" />
-<img width="1198" height="750" alt="image" src="https://github.com/user-attachments/assets/29017a51-71cc-4d88-8338-3e9d783a5f93" />
+<img width="1200" height="759" alt="image" src="https://github.com/user-attachments/assets/8c7f73f6-265e-4b8d-b55b-26577533b8ce" />
 <img width="1199" height="746" alt="image" src="https://github.com/user-attachments/assets/fd08bc31-ad41-4c1d-933c-1efe70891e8c" />
 
 ---
