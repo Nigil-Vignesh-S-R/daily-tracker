@@ -6,7 +6,7 @@ from PyQt5.QtWidgets import (QApplication,QWidget,QHBoxLayout,QFrame,QStackedWid
                              QLineEdit,QCalendarWidget,QGridLayout,QToolButton,
                              QProgressBar,QTextEdit,QTableWidget,QHeaderView,QFileDialog,
                              QTableWidgetItem,QCheckBox,QListWidgetItem,QInputDialog,QMessageBox,
-                             QComboBox,QToolTip,QScrollArea)
+                             QComboBox,QToolTip)
 from PyQt5.QtGui import QIcon,QTextCharFormat,QColor,QPainter,QPen
 from PyQt5.QtCore import Qt,QSize,QDate,QEvent,QTimer,QTime,QPropertyAnimation,QRect,QEasingCurve,QRectF,QPointF
 from workers import(DBConnectWorker,addHabitWorker,getHabitWorker,
